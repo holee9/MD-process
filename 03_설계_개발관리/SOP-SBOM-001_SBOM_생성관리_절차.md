@@ -2,7 +2,7 @@
 doc-id: SOP-SBOM-001
 title: SBOM 생성·관리 절차
 type: SOP
-version: v0.4.4
+version: v0.4.5
 status: draft
 category: 03_설계_개발관리
 purpose: 의료용 X-ray 시스템 SW 구성요소의 SBOM 생성·유지·취약점 관리 절차를 정의
@@ -11,11 +11,11 @@ forms: [F-SBOM-001, F-SBOM-002]
 related-docs: [SOP-CC-001, SOP-DT-001, SOP-CVD-001, IEC_81001-5-1_FDA_Cybersecurity_SW보안, SOP-VAL-001, IEC_62304_SW_수명주기, SOP-PSUR-001, SOP-FSCA-001, SOP-AIGOV-001]
 related-issues: [13, 17]
 owner: SW Lead / Security Officer
-last-review: 2026-09-17
+last-review: 2027-01-01
 review-due: 2027-06-08
 ---
 
-# SBOM 생성·관리 절차 — v0.4.4
+# SBOM 생성·관리 절차 — v0.4.5
 
 ## 1. 목적
 
@@ -76,7 +76,7 @@ review-due: 2027-06-08
 
 | 단계 | 수행자 | 활동 | 판정 기준 |
 |------|--------|------|-----------|
-| 5.2.1 | SW Engineer | CI/CD 빌드 시 SBOM 자동 생성 도구 호출 (Syft, CycloneDX CLI 등) | 도구 정상 실행 |
+| 5.2.1 | SW Engineer | CI/CD 빌드 시 SBOM 자동 생성 도구 호출 (Syft, cdxgen 등) | 도구 정상 실행 |
 | 5.2.2 | SW Engineer | SBOM 파일을 아티팩트 저장소에 저장 — 파일명: `<product>_<version>_<YYYYMMDD>.cdx.json` | 파일명 규칙 준수 |
 | 5.2.3 | SW Engineer | 서명(SHA-256 Hash + GPG/Sigstore)으로 무결성 확보 | 서명 검증 Pass |
 
@@ -84,26 +84,34 @@ review-due: 2027-06-08
 
 | 단계 | 수행자 | 활동 | 판정 기준 |
 |------|--------|------|-----------|
-| 5.3.1 | SW Engineer | 빌드에서 포착 불가 구성요소 수동 추가 (FW 블롭, Binary-only 라이브러리) | `evidence.analysis = "manual"` 플래그 |
+| 5.3.1 | SW Engineer | 빌드에서 포착 불가 구성요소 수동 추가 (FW 블롭, Binary-only 라이브러리) | 수동 입력 표시 (아래 기재 위치) |
 | 5.3.2 | SW Engineer | Detector FPGA 비트스트림 정보 수동 기입 | 버전·해시 기재 |
 | 5.3.3 | SW Lead | 수작업 항목 검토·승인 | 검토 서명 |
+
+**수동 입력 표시의 기재 위치:** CycloneDX의 `evidence`에는 `analysis` 필드가 없어, 넣으면 5.4.2의 스키마 검증에서 탈락한다.
+- CycloneDX 1.5 / 1.6: 구성요소의 `properties` — 예: `{"name": "<회사명>:sbom:entry", "value": "manual"}`
+- SPDX 2.3: 패키지의 `annotations` — `annotationType`은 `OTHER`, `comment`에 `SBOM entry: manual`
 
 ### 5.4 검증
 
 | 단계 | 수행자 | 활동 | 판정 기준 |
 |------|--------|------|-----------|
-| 5.4.1 | SW Engineer | NTIA Baseline 체크리스트 통과 (F-SBOM-001) | 7종 필수 요소 100% |
-| 5.4.2 | SW Engineer | 자동 린터로 누락 필드·버전 불일치 검출 | 린터 오류 0건 |
+| 5.4.1 | SW Engineer | NTIA Baseline 체크리스트 통과 (F-SBOM-001) | 7종 필수 요소 100%, FDA 제출물은 D항 포함 |
+| 5.4.2 | SW Engineer | 공식 스키마 검증 후 자동 린터로 누락 필드·버전 불일치 검출 | 스키마 검증 통과, 린터 오류 0건 |
 | 5.4.3 | QA | 빌드 ID와 SBOM 1:1 대응 샘플링 검증 | 불일치 0건 |
+
+**스키마 검증 도구:** CycloneDX는 CycloneDX CLI의 `cyclonedx validate --input-file <파일> --input-version v1_6 --fail-on-errors`(버전을 생략하면 1.7로 검사), SPDX는 SPDX 공식 도구(SPDX Tools)의 검증 기능을 쓴다.
 
 ### 5.5 취약점 매핑 및 VEX
 
 | 단계 | 수행자 | 활동 | 판정 기준 |
 |------|--------|------|-----------|
 | 5.5.1 | Security Officer | SBOM 구성요소 PURL/CPE를 NVD/OSV/CISA KEV와 매핑 | 매핑 완료 |
-| 5.5.2 | Security Officer | CVSS v3.1 + Medical Rubric(IMDRF/CYBER/N60) 반영 위험도 재평가 | 평가 완료 |
+| 5.5.2 | Security Officer | CVSS v3.1 + 의료기기용 CVSS 루브릭(MITRE) 반영 위험도 재평가 | 평가 완료 |
 | 5.5.3 | Security Officer | VEX 결정: not_affected / affected / fixed / under_investigation | F-SBOM-002 기록 |
 | 5.5.4 | Security Officer | Critical/High 취약점은 SOP-CC-001 변경관리 진입 | 변경요청 제출 |
+
+**의료기기용 CVSS 루브릭:** MITRE 「Rubric for Applying CVSS to Medical Devices」. FDA가 의료기기 개발 도구(MDDT)로 지정한 판(0.12.04)은 CVSS v3.0 기준이다.
 
 **X-ray 시스템 취약점 우선순위:**
 - 원격 코드 실행(RCE) 가능한 DICOM 스택 취약점 → 최우선 패치
@@ -168,7 +176,10 @@ CISA CSAF(Common Security Advisory Framework) 2.0 기반으로 취약점 정보�
 
 - **포맷**: SPDX 2.3 / 3.0 또는 CycloneDX 1.5 / 1.6 (NTIA 최소필수 요소 7종 충족, EU CRA 대비 SPDX 3.0 또는 CycloneDX 1.6 권장)
 - **최소 필드**: Supplier, Component Name, Version, Unique Identifier(PURL/CPE), Dependency Relationship, Author, Timestamp
-- **확장 필드(권장)**: License, Hash(SHA-256), Origin URL, Build Environment, Support Status, EOL Date
+- **FDA 제출 시 부품마다 추가** (FDA 가이던스 2026-02-03 §V.A.4(b), 17쪽. 제공할 수 없으면 그 사유를 제출물에 적는다)
+  - 부품 해시: FDA가 기준으로 인용한 NTIA 2021-10-21 문서의 기본 속성은 위 7종에 Component Hash를 더한 8종이다(NTIA Framing 2판 §2.2, 8~11쪽).
+  - 부품 제조자의 지원 수준(예: 유지보수 중 / 유지보수 종료 / 방치)과 지원 종료일(End-of-Support): SBOM에 넣거나 부록으로 따로 제출할 수 있다. SPDX 2.3은 지원 종료일을 패키지의 `validUntilDate`에 적는다. CycloneDX 1.5 / 1.6은 전용 필드가 없어 `properties`에 적는다.
+- **확장 필드(권장)**: License, Hash(SHA-256), Origin URL, Build Environment
 
 ## 7. 양식
 
@@ -198,7 +209,7 @@ B. 품질 검증
 ┌──┬──────────────────────────────┬────┬───────────────┐
 │# │ 항목                         │ Y/N│ 비고          │
 ├──┼──────────────────────────────┼────┼───────────────┤
-│8 │자동 린터 오류 0건             │    │               │
+│8 │스키마 검증·자동 린터 오류 0건│    │               │
 │9 │빌드 ID↔SBOM 1:1 대응 확인   │    │               │
 │10│수작업 항목 manual 플래그      │    │               │
 │11│서명(SHA-256+GPG) 검증 Pass   │    │               │
@@ -215,6 +226,15 @@ C. X-ray 특수 구성요소 포함 확인
 │16│영상처리/재구성 라이브러리     │    │               │
 │17│AI 추론 엔진 + 모델 해시      │    │               │
 │18│선량 계산 모듈                │    │               │
+└──┴──────────────────────────────┴────┴───────────────┘
+
+D. FDA 제출 시 추가 항목 (부품별, 가이던스 2026-02-03 §V.A.4(b))
+┌──┬──────────────────────────────┬────┬───────────────┐
+│# │ 항목                         │ Y/N│ 미제공 사유   │
+├──┼──────────────────────────────┼────┼───────────────┤
+│19│부품 해시(Component Hash)     │    │               │
+│20│지원 수준                     │    │               │
+│21│지원 종료일(End-of-Support)   │    │               │
 └──┴──────────────────────────────┴────┴───────────────┘
 
 판정: □ 합격  □ 부적합 (재작업 필요)
@@ -262,6 +282,9 @@ C. X-ray 특수 구성요소 포함 확인
 |-----------|------|
 | IEC 81001-5-1:2021 | 사이버보안 SBOM 요구 (§7.SR) |
 | IEC 62304:2006+AMD1:2015 | SW 구성 관리 (§8) |
+| FDA Cybersecurity in Medical Devices (2026-02-03, FDA-2021-D-1158) §V.A.4(b) | SBOM 제출 항목, 부품별 지원 수준·지원 종료일 |
+| NTIA Framing Software Component Transparency 2판 (2021-10-21) §2.2 | FDA가 인용한 기본 속성 8종 (부품 해시 포함) |
+| MITRE Rubric for Applying CVSS to Medical Devices (FDA MDDT Q171974) | 취약점 위험도 재평가 (§5.5.2) |
 | SOP-CC-001 | 취약점 패치 시 변경관리 |
 | SOP-DT-001 | 이관 시 SBOM 확정본 전달 |
 | SOP-PSUR-001 | 시판후 취약점 보고 |
@@ -281,3 +304,4 @@ C. X-ray 특수 구성요소 포함 확인
 | v0.4.2 | 2026-07-15 | audit #966/#967 정정 — frontmatter·§5.8·§8 QMSR §820.180(폐지)→§820.35/ISO 13485 §4.2.5; §8 보존기간 '수명+15년(Annex IX)'→단종 후 최소 10년(Art.10(8)/Annex IX Ch.III §7 비이식형) | QMS-Bot |
 | v0.4.3 | 2026-09-17 | audit #1050 정정 — §5.7 "Section 524B (2025-10-01 이후 필수)"(2년 오기) → "2023-03-29 시행 / FDA RTA 적용 2023-10-01 이후 필수". Tier1: P.L. 117-328 §3305(공포 후 90일), Federal Register 2023-06646. 확산 7개소 일괄 정정 | QMS-Bot |
 | v0.4.4 | 2026-09-17 | audit #1051 정정 — §5.9 "EU CRA 2027년 시행 예정" 단일표기 → 3단계 명시(발효 2024-12-10 / Art.14 보고의무 2026-09-11 / 본체 2027-12-11), MDR 배제 해석범위 리드·Art.14 트리거 검토 항목 부기 | QMS-Bot |
+| v0.4.5 | 2027-01-01 | 인용·필드 정정 — §5.3.1 CycloneDX에 없는 `evidence.analysis` → `properties`(SPDX는 `annotations`); §5.2.1 CycloneDX CLI는 생성 도구가 아니므로 cdxgen으로 교체하고 §5.4.2 스키마 검증에 배치; §5.5.2 루브릭 출처 IMDRF N60 → MITRE(FDA MDDT); §6·F-SBOM-001 D항 부품 해시·지원 수준·지원 종료일을 FDA 제출 항목으로 명시(종전 권장 필드). Tier1: FDA-2021-D-1158(2026-02-03) 17쪽, NTIA Framing 2판(2021-10-21) §2.2, FDA MDDT Q171974. 필드 근거: CycloneDX 1.5·1.6, SPDX 2.3 공식 JSON 스키마 | 외부 기여(PR) |
